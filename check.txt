@@ -1,0 +1,95 @@
+PyVM - 16-bit Virtual Machine
+================================
+
+Status: ✅ Phase 1-6 Complete
+
+Directory Structure:
+-------------------
+PyVM/
+├── main.py                    # Entry point (GUI + headless modes)
+├── requirements.txt           # pygame>=2.0.0
+├── check.txt                  # This file
+├── src/
+│   ├── core/
+│   │   ├── __init__.py        # Exports Memory, Bus, CPU, OPCODES, decode_modrm, InterruptController
+│   │   ├── memory.py          # 1088KB RAM (segmented: 16 segments × 64KB + 64KB extended)
+│   │   ├── bus.py             # System bus connecting memory, VGA, keyboard, BIOS, sound
+│   │   ├── cpu.py             # 16-bit CPU: 8 regs (AX-DI), 4 segs (CS-ES), IP, FLAGS, 80+ opcodes
+│   │   ├── opcodes.py         # Opcode table (0x00-0xFF), REG8/REG16 name mappings, ModRM decoder
+│   │   └── interrupts.py      # IVT-based interrupt controller
+│   ├── devices/
+│   │   ├── __init__.py        # Exports VGA, Keyboard, BIOS, SoundChip
+│   │   ├── vga.py             # VGA controller: text mode 80×25, graphics 320×200, 16-color palette
+│   │   ├── keyboard.py        # PS/2 keyboard: 84 scancodes, shift/ctrl/alt/caps, 32-byte buffer
+│   │   ├── bios.py            # System BIOS: INT 0x10 (video), 0x16 (kbd), 0x13 (disk), 0x21 (DOS)
+│   │   └── sound.py           # Sound chip: 3-channel, 4 waveforms, 44.1kHz PCM output
+│   ├── software/
+│   │   ├── __init__.py        # Exports Assembler, BASICInterpreter, Compiler
+│   │   ├── assembler.py       # 2-pass assembler: ~40 mnemonics, DB/DW/ORG, label resolution
+│   │   ├── basic.py           # BASIC interpreter: LET/PRINT/INPUT/IF/FOR/GOTO/GOSUB + math
+│   │   └── compiler.py        # Bytecode compiler (wraps assembler)
+│   └── utils/
+│       ├── __init__.py        # Exports Debugger, Logger, Config
+│       ├── debugger.py        # Debugger: breakpoints, watchpoints, disassemble, stack trace
+│       ├── logger.py          # Logger: DEBUG/INFO/WARN/ERROR levels, file output
+│       └── config.py          # JSON config manager: CPU speed, VGA scale, sound, theme
+├── gui/
+│   ├── __init__.py            # Exports MainWindow, DebugPanel, VGAPanel, TerminalPanel, themes
+│   ├── main_window.py         # Pygame main window: VGA display, debug panel, terminal, keyboard
+│   ├── components.py          # UI components: VGAPanel, DebugPanel (regs/flags/disasm), TerminalPanel
+│   └── styles.py              # DARK_THEME and LIGHT_THEME with full color schemes
+└── programs/
+    ├── tests/
+    │   └── cpu_test.asm       # CPU test: ADD/SUB/AND/OR/XOR/PUSH/POP/INC/DEC → all pass
+    └── examples/
+        └── hello.asm          # Hello World using INT 0x10, AH=0x09
+
+CPU Features:
+-------------
+- 16-bit registers: AX, BX, CX, DX, SP, BP, SI, DI
+- 8-bit sub-registers: AL, AH, BL, BH, CL, CH, DL, DH
+- Segment registers: CS, DS, ES, SS
+- IP, FLAGS (CF, PF, AF, ZF, SF, IF, DF, OF)
+- Implemented: MOV, ADD, SUB, CMP, AND, OR, XOR, INC, DEC
+- Implemented: PUSH, POP, JMP (short/near/far), CALL, RET, RETF
+- Implemented: All conditional jumps (JZ–JG, JP, JNP)
+- Implemented: LOOP, LOOPE, LOOPNE, JCXZ
+- Implemented: INT, INT3, IRET, IN, OUT, NOP, HLT
+- Implemented: CLC, STC, CLI, STI, CLD, STD, CMC, XCHG, TEST
+- Not yet: 0x0F two-byte opcodes, string ops (MOVS/LODS/STOS), shifts/rotates
+- NOT, NEG, MUL, DIV, GRP3-5 stubs exist in opcode table
+
+Memory Map:
+-----------
+- 0x00000 - 0x9FFFF: 640KB Conventional RAM
+- 0xA0000 - 0xBFFFF: 128KB Video RAM (VGA)
+- 0xC0000 - 0xEFFFF: 192KB Expansion ROM
+- 0xF0000 - 0xFFFFF: 64KB BIOS ROM
+- Total: 1088KB (0x110000 bytes)
+- Segmented addressing: phys = (seg << 4) + offset
+
+BIOS Interrupts:
+----------------
+- INT 0x10: Video services (set_mode, set/get cursor, scroll, write char/TTY)
+- INT 0x13: Disk I/O (reset, read, write — stub)
+- INT 0x15: System services (memory size, equipment)
+- INT 0x16: Keyboard (read char, check status, get shift flags)
+- INT 0x19: Bootstrap (reset CPU, CS:F000, IP:FFF0)
+- INT 0x1A: System timer (get/set ticks)
+- INT 0x20: Program terminate
+- INT 0x21: DOS services (print string $, print char, exit)
+
+Quick Start:
+------------
+python main.py                    # GUI mode
+python main.py --headless         # Headless mode
+python main.py --asm programs/examples/hello.asm  # Load and run assembly
+python main.py --binary boot.bin  # Load raw binary
+python main.py --headless --basic program.bas     # Run BASIC (headless)
+
+Controls (GUI):
+---------------
+F1: Reset VM       F2: Pause/Resume
+F3: Step CPU       F5: Speed up
+F6: Slow down      F11: Fullscreen
+F12: Screenshot
